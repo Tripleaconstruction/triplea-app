@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Triple A Construction — Quotes & Invoices</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --dark:#14171A;
+    --dark-2:#1E2226;
+    --gold:#D4A017;
+    --gold-light:#F4C430;
+    --grey:#6B7280;
+    --grey-light:#E5E7EB;
+    --bg:#F7F7F8;
+    --white:#FFFFFF;
+    --red:#C0392B;
+    --green:#2E7D32;
+    --blue:#2563EB;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+    background:var(--bg);
+    color:#1A1A1A;
+  }
+  #app{display:none;}
+  #app.ready{display:block;}
+
+  /* ---------- Login ---------- */
+  #loginScreen{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:linear-gradient(135deg,var(--dark) 0%,#23272b 100%);
+  }
+  .login-card{
+    background:var(--white);
+    border-radius:14px;
+    padding:40px 36px;
+    width:100%;
+    max-width:380px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.35);
+    text-align:center;
+  }
+  .login-card img{height:48px;margin-bottom:24px;}
+  .login-card input{
+    width:100%;
+    padding:12px 14px;
+    margin-bottom:12px;
+    border:1px solid var(--grey-light);
+    border-radius:8px;
+    font-size:15px;
+  }
+  .login-card button{
+    width:100%;
+    padding:12px;
+    background:var(--gold);
+    color:var(--dark);
+    border:none;
+    border-radius:8px;
+    font-weight:700;
+    font-size:15px;
+    cursor:pointer;
+    margin-top:8px;
+  }
+  .login-card button:hover{background:var(--gold-light);}
+  #loginError{color:var(--red);font-size:13px;margin-top:10px;min-height:18px;}
+
+  /* ---------- Top nav ---------- */
+  header{
+    background:var(--dark);
+    color:white;
+    padding:0 24px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    height:64px;
+    position:sticky;
+    top:0;
+    z-index:50;
+  }
+  header img{height:30px;}
+  nav{display:flex;gap:4px;}
+  nav button{
+    background:none;
+    border:none;
+    color:#C9CCD1;
+    padding:10px 16px;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    border-radius:8px;
+    transition:background 0.15s, color 0.15s;
+  }
+  nav button:hover{background:rgba(255,255,255,0.08);color:white;}
+  nav button.active{background:var(--gold);color:var(--dark);}
+  #logoutBtn{
+    background:none;border:1px solid #444;color:#C9CCD1;padding:8px 14px;
+    border-radius:8px;font-size:13px;cursor:pointer;
+  }
+  #logoutBtn:hover{border-color:var(--gold);color:white;}
+
+  main{max-width:1200px;margin:0 auto;padding:28px 24px 80px;}
+  .page{display:none;}
+  .page.active{display:block;}
+
+  h1{font-size:22px;margin:0 0 4px;}
+  h2{font-size:18px;margin:0 0 16px;}
+  .subtitle{color:var(--grey);font-size:14px;margin-bottom:24px;}
+
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px;}
+  .toolbar input[type=text],.toolbar select{
+    padding:10px 12px;border:1px solid var(--grey-light);border-radius:8px;font-size:14px;
+  }
+  .toolbar input[type=text]{flex:1;min-width:180px;}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:10px 16px;border-radius:8px;border:none;
+    font-size:14px;font-weight:600;cursor:pointer;
+    background:var(--dark);color:white;
+  }
+  .btn:hover{background:#2A2E33;}
+  .btn-gold{background:var(--gold);color:var(--dark);}
+  .btn-gold:hover{background:var(--gold-light);}
+  .btn-outline{background:white;color:var(--dark);border:1px solid var(--grey-light);}
+  .btn-outline:hover{border-color:var(--gold);}
+  .btn-sm{padding:6px 10px;font-size:12px;}
+  .btn-danger{background:white;color:var(--red);border:1px solid #F1C5C0;}
+  .btn-danger:hover{background:#FDF2F1;}
+
+  /* ---------- Cards / grids ---------- */
+  .grid{display:grid;gap:16px;}
+  .grid-cards{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));}
+  .card{
+    background:white;border-radius:var(--radius);padding:18px;
+    border:1px solid var(--grey-light);
+    box-shadow:0 1px 3px rgba(0,0,0,0.04);
+    cursor:pointer;
+    transition:box-shadow 0.15s, border-color 0.15s;
+  }
+  .card:hover{box-shadow:0 4px 14px rgba(0,0,0,0.08);border-color:#ddd;}
+  .card-title{font-weight:700;font-size:15px;margin-bottom:4px;}
+  .card-sub{color:var(--grey);font-size:13px;margin-bottom:10px;}
+  .card-row{display:flex;justify-content:space-between;font-size:13px;color:#444;margin-top:4px;}
+
+  .badge{
+    display:inline-block;padding:3px 10px;border-radius:20px;
+    font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;
+  }
+  .badge-draft{background:#EEF0F2;color:#555;}
+  .badge-sent{background:#FFF3D6;color:#946200;}
+  .badge-accepted,.badge-paid,.badge-done{background:#E3F3E1;color:var(--green);}
+  .badge-declined,.badge-overdue{background:#FBE4E1;color:var(--red);}
+  .badge-unpaid{background:#FFF3D6;color:#946200;}
+  .badge-partially_paid{background:#DCEBFF;color:var(--blue);}
+  .badge-open{background:#EEF0F2;color:#555;}
+  .badge-in_progress{background:#DCEBFF;color:var(--blue);}
+
+  /* ---------- Dashboard ---------- */
+  .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:28px;}
+  .stat-card{background:white;border-radius:var(--radius);padding:18px;border:1px solid var(--grey-light);}
+  .stat-card .label{font-size:12px;color:var(--grey);text-transform:uppercase;letter-spacing:0.5px;font-weight:600;}
+  .stat-card .value{font-size:26px;font-weight:800;margin-top:6px;color:var(--dark);}
+  .stat-card .value.gold{color:var(--gold);}
+  .stat-card .delta{font-size:12px;margin-top:4px;}
+  .delta.up{color:var(--green);}
+  .delta.down{color:var(--red);}
+
+  table{width:100%;border-collapse:collapse;background:white;border-radius:var(--radius);overflow:hidden;}
+  th,td{padding:12px 14px;text-align:left;font-size:13px;border-bottom:1px solid var(--grey-light);}
+  th{background:#FAFAFA;font-weight:700;color:#555;text-transform:uppercase;font-size:11px;letter-spacing:0.4px;}
+  tr:last-child td{border-bottom:none;}
+  tr.clickable:hover{background:#FAFAF5;cursor:pointer;}
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{
+    display:none;position:fixed;inset:0;background:rgba(20,23,26,0.55);
+    align-items:flex-start;justify-content:center;z-index:200;padding:40px 16px;overflow-y:auto;
+  }
+  .modal-overlay.show{display:flex;}
+  .modal{
+    background:white;border-radius:14px;max-width:680px;width:100%;
+    padding:28px;box-shadow:0 30px 80px rgba(0,0,0,0.3);
+  }
+  .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;}
+  .modal-header h2{margin:0;}
+  .modal-close{background:none;border:none;font-size:20px;cursor:pointer;color:var(--grey);}
+  .form-row{margin-bottom:14px;}
+  .form-row label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#333;}
+  .form-row input,.form-row select,.form-row textarea{
+    width:100%;padding:10px 12px;border:1px solid var(--grey-light);border-radius:8px;font-size:14px;font-family:inherit;
+  }
+  .form-row textarea{resize:vertical;min-height:60px;}
+  .form-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;}
+
+  /* line items */
+  .line-items{border:1px solid var(--grey-light);border-radius:8px;overflow:hidden;margin-bottom:10px;}
+  .line-item-row{display:grid;grid-template-columns:1fr 70px 90px 90px 32px;gap:8px;padding:8px;align-items:center;border-bottom:1px solid #F0F0F0;}
+  .line-item-row:last-child{border-bottom:none;}
+  .line-item-row input{padding:7px 8px;font-size:13px;border:1px solid var(--grey-light);border-radius:6px;}
+  .line-item-row .lineTotal{font-size:13px;font-weight:600;text-align:right;}
+  .line-item-row .removeLine{background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;}
+  .totals-box{display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin-top:8px;font-size:14px;}
+  .totals-box .total-line{display:flex;gap:30px;}
+  .totals-box .grand{font-weight:800;font-size:17px;color:var(--dark);}
+
+  .empty-state{text-align:center;padding:60px 20px;color:var(--grey);}
+  .empty-state .big{font-size:15px;margin-bottom:6px;color:#333;}
+
+  .toast{
+    position:fixed;bottom:24px;right:24px;background:var(--dark);color:white;
+    padding:14px 20px;border-radius:8px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,0.3);
+    z-index:300;display:none;
+  }
+  .toast.show{display:block;animation:fadeUp 0.2s ease;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+  @media(max-width:640px){
+    .form-cols{grid-template-columns:1fr;}
+    nav{overflow-x:auto;}
+    main{padding:18px 14px 60px;}
+    .line-item-row{grid-template-columns:1fr;gap:4px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============== LOGIN ============== -->
+<div id="loginScreen">
+  <div class="login-card">
+    <img src="logo_mark_onwhite.png" alt="Triple A Construction" style="height:60px;margin-bottom:8px;">
+    <h1 style="margin-bottom:4px;">Triple A Construction</h1>
+    <p style="color:var(--grey);font-size:13px;margin-bottom:24px;" id="loginSubtitle">Quotes & Invoices — sign in</p>
+
+    <!-- normal sign-in form -->
+    <div id="signInForm">
+      <input type="email" id="loginEmail" placeholder="Email">
+      <input type="password" id="loginPassword" placeholder="Password">
+      <button onclick="handleLogin()">Sign in</button>
+      <div id="loginError"></div>
+      <div style="margin-top:14px;">
+        <a href="#" onclick="showForgotPassword();return false;" style="font-size:13px;color:var(--grey);text-decoration:underline;">Forgot password?</a>
+      </div>
+    </div>
+
+    <!-- forgot password: request reset email -->
+    <div id="forgotForm" style="display:none;">
+      <input type="email" id="forgotEmail" placeholder="Your email">
+      <button onclick="handleSendReset()">Send reset link</button>
+      <div id="forgotError"></div>
+      <div style="margin-top:14px;">
+        <a href="#" onclick="showSignIn();return false;" style="font-size:13px;color:var(--grey);text-decoration:underline;">Back to sign in</a>
+      </div>
+    </div>
+
+    <!-- shown only when arriving via password recovery link -->
+    <div id="recoveryForm" style="display:none;">
+      <input type="password" id="newPassword" placeholder="New password">
+      <input type="password" id="newPasswordConfirm" placeholder="Confirm new password">
+      <button onclick="handleSetNewPassword()">Set new password</button>
+      <div id="recoveryError"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== APP ============== -->
+<div id="app">
+  <header>
+    <img src="logo_horizontal.png" alt="Triple A Construction">
+    <nav id="mainNav">
+      <button data-page="dashboard" class="active">Dashboard</button>
+      <button data-page="customers">Customers</button>
+      <button data-page="quotes">Quotes</button>
+      <button data-page="invoices">Invoices</button>
+      <button data-page="jobs">Jobs</button>
+    </nav>
+    <button id="logoutBtn" onclick="handleLogout()">Sign out</button>
+  </header>
+
+  <main>
+
+    <!-- ---------- DASHBOARD ---------- -->
+    <section class="page active" id="page-dashboard">
+      <h1>Dashboard</h1>
+      <p class="subtitle">Overview of your business this month</p>
+      <div class="stat-row" id="statRow"></div>
+
+      <h2>Open jobs</h2>
+      <div id="dashboardJobs"></div>
+
+      <h2 style="margin-top:28px;">Outstanding invoices</h2>
+      <div id="dashboardOutstanding"></div>
+    </section>
+
+    <!-- ---------- CUSTOMERS ---------- -->
+    <section class="page" id="page-customers">
+      <h1>Customers</h1>
+      <p class="subtitle">All clients you've worked with</p>
+      <div class="toolbar">
+        <input type="text" id="customerSearch" placeholder="Search by name, phone, address...">
+        <button class="btn btn-gold" onclick="openCustomerModal()">+ New customer</button>
+      </div>
+      <div class="grid grid-cards" id="customerList"></div>
+    </section>
+
+    <!-- ---------- QUOTES ---------- -->
+    <section class="page" id="page-quotes">
+      <h1>Quotes</h1>
+      <p class="subtitle">Draft, send, and track quotes</p>
+      <div class="toolbar">
+        <input type="text" id="quoteSearch" placeholder="Search by quote number, customer, or address...">
+        <select id="quoteStatusFilter">
+          <option value="">All statuses</option>
+          <option value="draft">Draft</option>
+          <option value="sent">Sent</option>
+          <option value="accepted">Accepted</option>
+          <option value="declined">Declined</option>
+        </select>
+        <button class="btn btn-gold" onclick="openQuoteModal()">+ New quote</button>
+      </div>
+      <div id="quoteList"></div>
+    </section>
+
+    <!-- ---------- INVOICES ---------- -->
+    <section class="page" id="page-invoices">
+      <h1>Invoices</h1>
+      <p class="subtitle">Track payments and send branded PDFs</p>
+      <div class="toolbar">
+        <input type="text" id="invoiceSearch" placeholder="Search by invoice number, customer, or address...">
+        <select id="invoiceStatusFilter">
+          <option value="">All statuses</option>
+          <option value="unpaid">Unpaid</option>
+          <option value="partially_paid">Partially paid</option>
+          <option value="paid">Paid</option>
+          <option value="overdue">Overdue</option>
+        </select>
+        <button class="btn btn-gold" onclick="openInvoiceModal()">+ New invoice</button>
+      </div>
+      <div id="invoiceList"></div>
+    </section>
+
+    <!-- ---------- JOBS ---------- -->
+    <section class="page" id="page-jobs">
+      <h1>Jobs</h1>
+      <p class="subtitle">Track work in progress</p>
+      <div class="toolbar">
+        <input type="text" id="jobSearch" placeholder="Search by customer or address...">
+        <select id="jobStatusFilter">
+          <option value="">All statuses</option>
+          <option value="open">Open</option>
+          <option value="in_progress">In progress</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+      <div id="jobList"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ============== MODALS (filled in dynamically via JS) ============== -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
